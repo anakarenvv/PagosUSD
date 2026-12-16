@@ -1,0 +1,451 @@
+.page,
+.page * {
+  box-sizing: border-box;
+}
+
+.page {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 44px 32px;
+  min-height: 100vh;
+  background: #14263d;
+  color: #202b3c;
+  text-transform: uppercase;
+}
+
+.page-header,
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: #737373;
+}
+
+.page h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 25px;
+  letter-spacing: -0.8px;
+}
+
+.page-header p {
+  margin: 0;
+  color: #737373;
+}
+
+.page button {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 17px;
+  background: #292929;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.page button:hover {
+  background: #404040;
+  filter: none;
+}
+
+.page button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.page button:focus-visible,
+.page input:focus-visible,
+.page select:focus-visible {
+  outline: 2px solid #a3a3a3;
+  outline-offset: 3px;
+}
+
+/* Table */
+
+.panel {
+  margin-top: 28px;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 12px;
+}
+
+.table-container {
+  height: 500px;
+  overflow: auto;
+  background: #ffffff;
+}
+
+.table-container table {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: 13px;
+}
+
+.table-container th {
+  padding: 17px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #dce2e9;
+  color: #111111;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 2px solid #a9b4c2;
+}
+
+.table-container td {
+  padding: 18px 14px;
+  border-bottom: 1px solid #dce1e7;
+}
+
+.description {
+  display: block;
+  margin-top: 5px;
+  color: #737373;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.numeric {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.positive {
+  color: #187353;
+}
+
+.negative {
+  color: #c44352;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #fff4db;
+  color: #916414;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page .edit-button {
+  padding: 6px 8px;
+  background: transparent;
+  color: #525252;
+}
+
+.page .edit-button:hover {
+  background: #f0f0f0;
+  color: #202020;
+}
+
+.page .delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #c44352;
+}
+
+.page .delete-button:hover {
+  background: transparent;
+  color: #942b38;
+}
+
+.table-container .empty-state {
+  padding: 64px 24px;
+  text-align: center;
+  color: #737373;
+}
+
+.table-container tfoot td {
+  padding: 18px 14px;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #f3f3f3;
+  border-top: 2px solid #e1e1e1;
+  border-bottom: none;
+  font-weight: 700;
+}
+
+/* One border per column; separate borders stay visible on sticky cells. */
+.table-container th,
+.table-container td {
+  border-left: 0;
+  border-right: 1px solid #cbd2da;
+}
+
+.table-container tr > :last-child {
+  border-right: 0;
+}
+
+.table-container th:nth-child(6),
+.table-container th:nth-child(7),
+.table-container th:nth-child(8) {
+  text-align: right;
+}
+
+.table-container th:nth-child(5),
+.table-container th:nth-child(9) {
+  text-align: center;
+}
+
+/* Natural record heights; App.jsx supplies the blank spacer height. */
+.table-container thead tr,
+.table-container tbody tr,
+.table-container tfoot tr {
+  height: auto;
+}
+
+.table-container tbody .spacer-row > td {
+  padding: 0;
+  border: 0;
+  background: #ffffff;
+}
+
+/* Status colors apply to cells, including on hover. */
+.table-container .payment-row.status-pending > td {
+  background: #fff4d6;
+}
+
+.table-container .payment-row.status-paid > td {
+  background: #e4eefa;
+}
+
+.table-container .payment-row.status-paid_in_advance > td {
+  background: #e7f1eb;
+}
+
+.payment-row.status-pending .status-badge {
+  background: #f6cc63;
+  color: #513b0a;
+}
+
+.payment-row.status-paid .status-badge {
+  background: #285e9b;
+  color: #ffffff;
+}
+
+.payment-row.status-paid_in_advance .status-badge {
+  background: #32684b;
+  color: #ffffff;
+}
+
+/* Dialogs */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgb(25 30 38 / 40%);
+}
+
+.modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: calc(100dvh - 40px);
+  padding: 28px;
+  overflow-y: auto;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgb(16 24 40 / 20%);
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.form-fields label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #58667b;
+}
+
+.form-fields input,
+.form-fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #dce1e7;
+  border-radius: 7px;
+  background: white;
+  color: #202b3c;
+  font: inherit;
+  font-size: 13px;
+}
+
+.form-fields input::placeholder {
+  font-size: 11px;
+  color: #8b94a5;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.exchange-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #f5f5f5;
+  font-size: 13px;
+}
+
+.exchange-result strong {
+  white-space: nowrap;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.page .secondary-button {
+  background: #f0f0f0;
+  color: #525252;
+}
+
+.page .secondary-button:hover {
+  background: #e5e5e5;
+}
+
+/* Delete confirmation */
+
+.modal.confirmation-modal {
+  max-width: 350px;
+  padding: 22px;
+  border-radius: 12px;
+}
+
+.confirmation-modal h2 {
+  font-size: 18px;
+}
+
+.confirmation-modal p {
+  margin: 12px 0 20px;
+  color: #737373;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.confirmation-modal .form-actions {
+  margin-top: 0;
+  gap: 8px;
+}
+
+.confirmation-modal button {
+  padding: 9px 13px;
+  font-size: 13px;
+}
+
+/* Header action and presentation-only uppercase. */
+.page .page-header > button {
+  background: #ffffff;
+  color: #14263d;
+}
+
+.page .page-header > button:hover {
+  background: #e6edf5;
+}
+
+.page input,
+.page select,
+.page button {
+  text-transform: uppercase;
+}
+
+.page [role="alert"] {
+  color: #a12a36;
+}
+
+/* Small screens */
+
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 16px;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page h1 {
+    font-size: 26px;
+  }
+
+  .form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal {
+    padding: 20px;
+  }
+}
+
+.table-container table thead th {
+  border-right: 0;
+  box-shadow: inset -1px 0 0 #a9b4c2;
+}
+
+.table-container table thead th:last-child {
+  box-shadow: none;
+}
