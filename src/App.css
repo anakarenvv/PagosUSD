@@ -1,14 +1,43 @@
+/* Application shell and navigation. */
+.app-shell { min-height: 100vh; display: grid; grid-template-columns: 224px minmax(0, 1fr); }
+.sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: #14263d; color: #fff; padding: 30px 18px; }
+.company-brand { min-height: 112px; padding: 0 12px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; border-bottom: 1px solid #34465b; }
+.company-logo { width: 100%; max-width: 172px; max-height: 72px; object-fit: contain; object-position: left center; background: #fff; padding: 8px; }
+.company-name { font-size: 27px; font-weight: 750; letter-spacing: 2px; }
+.brand-caption, .navigation-label, .sidebar-footer { font-size: 11px; letter-spacing: 1px; line-height: 1.7; text-transform: uppercase; color: #b8c6d6; }
+.navigation-label { margin: 24px 12px 10px; }
+.sidebar nav { display: grid; gap: 8px; }
+.sidebar .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 12px; text-align: left; font-size: 13px; color: #dce5ef; border: 1px solid transparent; background: transparent; border-radius: 0; }
+.sidebar .nav-item:hover { background: #213951; }
+.sidebar .nav-item[aria-current="page"] { color: #fff; background: #29435f; border-color: #4b6682; }
+.nav-symbol { font-size: 10px; font-weight: 700; color: #a8bed4; }
+.sidebar-footer { margin-top: auto; padding: 24px 12px 0; }
+.skip-link { position: fixed; top: -100px; left: 12px; z-index: 30; padding: 12px; background: white; color: #14263d; }
+.skip-link:focus { top: 12px; }
+.page .page-header .page-breadcrumb { font-size: 10px; letter-spacing: 1px; margin: 0 0 10px; color: #637389; }
+.page .page-header .page-subtitle { font-size: 12px; text-transform: none; color: #59677a; margin-top: 9px; }
+.overview { margin-top: 28px; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.summary-card { border: 1px solid #dce1e7; background: white; padding: 24px; display: grid; gap: 12px; }
+.summary-card span { color: #59677a; font-size: 11px; }
+.summary-card strong { font-size: 25px; color: #14263d; overflow-wrap: anywhere; }
+.overview h2 { font-size: 14px; margin: 32px 0 16px; }
+.module-card { background: #fff; padding: 24px; border: 1px solid #dce1e7; border-left: 4px solid #29435f; display: flex; gap: 20px; align-items: center; justify-content: space-between; }
+.module-card h3 { font-size: 17px; margin: 8px 0; }
+.module-card p { font-size: 13px; color: #59677a; text-transform: none; }
+.form-guidance { color: #59677a; font-size: 12px; line-height: 1.6; text-transform: none; margin: 18px 0 0; }
+
 .page,
 .page * {
   box-sizing: border-box;
 }
 
 .page {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 44px 32px;
+  min-width: 0;
+  width: 100%;
+  padding: 32px;
   min-height: 100vh;
-  background: #14263d;
+  background: #f2f4f7;
   color: #202b3c;
   text-transform: uppercase;
 }
@@ -30,7 +59,7 @@
 
 .page h1 {
   margin: 0;
-  color: #ffffff;
+  color: #14263d;
   font-size: 25px;
   letter-spacing: -0.8px;
 }
@@ -42,7 +71,7 @@
 
 .page button {
   border: none;
-  border-radius: 8px;
+  border-radius: 0;
   padding: 11px 17px;
   background: #292929;
   color: white;
@@ -77,11 +106,11 @@
   overflow: hidden;
   background: white;
   border: 1px solid #dedede;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .table-container {
-  height: 500px;
+  height: clamp(400px, calc(100dvh - 190px), 720px);
   overflow: auto;
   background: #ffffff;
 }
@@ -141,7 +170,7 @@
 .status-badge {
   display: inline-block;
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: 0;
   background: #fff4db;
   color: #916414;
   font-size: 11px;
@@ -239,7 +268,8 @@
 
 /* Status colors apply to cells, including on hover. */
 .table-container .payment-row.status-pending > td {
-  background: #fff4d6;
+  background: #e87979;
+;
 }
 
 .table-container .payment-row.status-paid > td {
@@ -285,7 +315,7 @@
   padding: 28px;
   overflow-y: auto;
   background: white;
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 24px 80px rgb(16 24 40 / 20%);
 }
 
@@ -317,7 +347,7 @@
   min-width: 0;
   padding: 11px 12px;
   border: 1px solid #dce1e7;
-  border-radius: 7px;
+  border-radius: 0;
   background: white;
   color: #202b3c;
   font: inherit;
@@ -341,7 +371,7 @@
   gap: 12px;
   margin-top: 24px;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 0;
   background: #f5f5f5;
   font-size: 13px;
 }
@@ -372,7 +402,7 @@
 .modal.confirmation-modal {
   max-width: 350px;
   padding: 22px;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .confirmation-modal h2 {
@@ -398,12 +428,12 @@
 
 /* Header action and presentation-only uppercase. */
 .page .page-header > button {
-  background: #ffffff;
-  color: #14263d;
+  background: #14263d;
+  color: #ffffff;
 }
 
 .page .page-header > button:hover {
-  background: #e6edf5;
+  background: #263e5a;
 }
 
 .page input,
@@ -441,11 +471,24 @@
   }
 }
 
-.table-container table thead th {
-  border-right: 0;
-  box-shadow: inset -1px 0 0 #a9b4c2;
+/* Header dividers do not depend on collapsed sticky borders. */
+.table-container thead th:not(:last-child)::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: #b9c4d0; pointer-events: none; }
+@media (max-width: 960px) {
+  .app-shell { grid-template-columns: 184px minmax(0, 1fr); }
+  .sidebar { padding: 24px 12px; }
+  .page { padding: 24px 18px; }
+  .page-header { flex-wrap: wrap; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .module-card { align-items: flex-start; flex-direction: column; }
 }
-
-.table-container table thead th:last-child {
-  box-shadow: none;
+@media (max-width: 640px) {
+  .app-shell { display: block; }
+  .sidebar { position: static; height: auto; padding: 16px; }
+  .company-brand { min-height: 0; padding: 0 0 12px; }
+  .company-logo { max-width: 140px; max-height: 54px; }
+  .sidebar nav { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  .navigation-label, .sidebar-footer, .brand-caption { display: none; }
+  .sidebar .nav-item { padding: 10px 8px; }
+  .page { min-height: auto; padding: 24px 16px; }
+  .page h1 { font-size: 22px; }
 }

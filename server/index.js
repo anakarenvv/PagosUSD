@@ -83,23 +83,18 @@ function validatePayment(request, response, next) {
   }
 
   const requestDate = payment.request_date;
-  if (!isDate(requestDate) || (dueDate !== null && !isDate(dueDate))) {
-    return response.status(400).json({ message: "Revisa las fechas de solicitud y vencimiento." });
+  if (!isDate(requestDate) || !isDate(dueDate)) {
+    return response.status(400).json({ message: "Completa las fechas de solicitud y vencimiento con fechas válidas." });
   }
- const aspelOrder =
-  typeof payment.aspel_order === "string"
-    ? payment.aspel_order.trim() || null
-    : payment.aspel_order ?? null;
+  const aspelOrder = typeof payment.aspel_order === "string"
+    ? payment.aspel_order.trim()
+    : "";
 
-if (
-  aspelOrder !== null &&
-  (typeof aspelOrder !== "string" ||
-    !/^[A-Za-z0-9]{1,50}$/.test(aspelOrder))
-) {
-  return response.status(400).json({
-    message: "Pedido Aspel debe contener únicamente letras y números, hasta 50 caracteres.",
-  });
-}
+  if (!/^[A-Za-z0-9]{1,50}$/.test(aspelOrder)) {
+    return response.status(400).json({
+      message: "Captura el número de factura Aspel con letras y números, hasta 50 caracteres.",
+    });
+  }
 
 response.locals.values = [
   ...textFields.map((value) =>
@@ -120,7 +115,7 @@ function validateTarget(request, response, next) {
   const id = Number(request.params.id);
   const version = request.body?.version;
   if (!/^[1-9]\d*$/.test(request.params.id) || !Number.isSafeInteger(id) || id > 2147483647 || !Number.isInteger(version) || version < 1) {
-    return response.status(400).json({ message: "ID o versión inválidos. Recarga la página." });
+    return response.status(400).json({ message: "No pudimos identificar la solicitud. Recarga la página e inténtalo nuevamente." });
   }
   next();
 }
@@ -186,11 +181,11 @@ app.delete("/api/payments/:id", validateTarget, async (request, response) => {
 app.use("/api", (_request, response) => response.status(404).json({ message: "Ruta inexistente." }));
 app.use(express.static(distPath, { index: "index.html" }));
 app.use((error, _request, response, _next) => {
-  if (error.type === "entity.parse.failed") return response.status(400).json({ message: "JSON inválido." });
+  if (error.type === "entity.parse.failed") return response.status(400).json({ message: "No pudimos leer la solicitud. Recarga la página e inténtalo nuevamente." });
   if (error.type === "entity.too.large") return response.status(413).json({ message: "Solicitud demasiado grande." });
-  if (["22007", "22008", "23514", "22003"].includes(error.code)) return response.status(400).json({ message: "Revisa las fechas, importes y estatus." });
+  if (["22007", "22008", "23514", "22003"].includes(error.code)) return response.status(400).json({ message: "Revisa los campos obligatorios, fechas, importes y estatus." });
   console.error("Payment operation failed:", error.code ?? error.name);
-  response.status(500).json({ message: "No se pudo completar la operación. Revisa el servicio y la base de datos." });
+  response.status(500).json({ message: "No pudimos completar la operación. Inténtalo nuevamente. Si continúa el problema, comunícate con soporte." });
 });
 
 const host = process.env.HOST || "127.0.0.1";
@@ -225,6 +220,8 @@ async function start() {
         return;
       }
 
+      process.once("SIGINT", shutdown);
+      process.once("SIGTERM", shutdown);
       console.log(`Aplicación disponible en http://${host}:${port}`);
     });
   } catch (error) {
@@ -256,8 +253,3 @@ function shutdown() {
 }
 
 await start();
-
-if (server?.listening) {
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
-}

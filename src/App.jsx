@@ -63,7 +63,32 @@ function localToday() {
   return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
 }
 
+async function requestPaymentResource(url, options, fallbackMessage) {
+  const response = await fetch(url, options);
+  const result = response.status === 204
+    ? null
+    : await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(`Payment request failed: HTTP ${response.status}`);
+    error.userMessage = response.status < 500 && typeof result?.message === "string"
+      ? result.message
+      : fallbackMessage;
+    throw error;
+  }
+
+  return result;
+}
+
+function getUserMessage(error, fallbackMessage) {
+  return typeof error?.userMessage === "string"
+    ? error.userMessage
+    : fallbackMessage;
+}
+
 export default function App() {
+  const [activeView, setActiveView] = useState("payments");
+  const [logoAvailable, setLogoAvailable] = useState(true);
   const [payments, setPayments] = useState([]);
   const [paymentForm, setPaymentForm] = useState(null);
   const [editingPaymentId, setEditingPaymentId] = useState(null);
@@ -111,22 +136,19 @@ export default function App() {
     if (table.parentElement) observer.observe(table.parentElement);
 
     return () => observer.disconnect();
-  }, [payments, loadingPayments, paymentsError]);
+  }, [payments, loadingPayments, paymentsError, activeView]);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadPayments() {
       try {
-        const response = await fetch("/api/payments", {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-        const rows = await response.json();
+        const rows = await requestPaymentResource(
+          "/api/payments",
+          { signal: controller.signal },
+          "No pudimos cargar las solicitudes. Recarga la página. Si continúa el problema, comunícate con soporte."
+        );
+        if (!Array.isArray(rows)) throw new Error("Invalid payments response.");
 
         const loadedPayments = rows.map(mapPayment);
 
@@ -137,7 +159,7 @@ export default function App() {
         if (controller.signal.aborted) return;
 
         console.error("Failed to load payments:", error);
-        setPaymentsError("No se pudieron cargar los pagos. Recarga la página.");
+        setPaymentsError("No pudimos cargar las solicitudes. Recarga la página. Si continúa el problema, comunícate con soporte.");
       } finally {
         if (!controller.signal.aborted) setLoadingPayments(false);
       }
@@ -173,6 +195,13 @@ export default function App() {
     event.preventDefault();
     if (!paymentForm || savingPayment) return;
 
+    const requiredTextFields = ["supplierName", "description", "customerName", "buyerName", "aspelOrder"];
+    if (requiredTextFields.some((field) => !String(paymentForm[field] ?? "").trim())
+      || !paymentForm.requestDate || !paymentForm.dueDate) {
+      setSaveError("Completa todos los campos obligatorios, incluidos el número de factura Aspel y la fecha de vencimiento.");
+      return;
+    }
+
     const draft = { ...paymentForm };
     const payment = {
       supplier_name: draft.supplierName.trim(),
@@ -186,23 +215,25 @@ export default function App() {
       due_date: draft.dueDate || null,
       request_date: draft.requestDate,
       version: draft.version,
-      aspel_order: draft.aspelOrder.trim() || null,
+      aspel_order: draft.aspelOrder.trim(),
     };
 
     setSaveError("");
     setSavingPayment(true);
 
     try {
-      const response = await fetch(editingPaymentId === null ? "/api/payments" : `/api/payments/${editingPaymentId}`, {
-        method: editingPaymentId === null ? "POST" : "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payment),
-      });
+      const result = await requestPaymentResource(
+        editingPaymentId === null ? "/api/payments" : `/api/payments/${editingPaymentId}`,
+        {
+          method: editingPaymentId === null ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payment),
+        },
+        "No pudimos confirmar el guardado. Recarga la página para comprobar si se registró antes de intentarlo nuevamente."
+      );
 
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok || !Number.isInteger(result?.id)) {
-        throw new Error(result?.message || "No se pudo confirmar el guardado.");
+      if (!Number.isInteger(result?.id)) {
+        throw new Error("Invalid saved payment response.");
       }
 
       const savedPayment = mapPayment(result);
@@ -212,9 +243,10 @@ export default function App() {
       setPaymentForm(null);
       setEditingPaymentId(null);
     } catch (error) {
-      setSaveError(error.message === "Failed to fetch"
-        ? "No se pudo conectar con la API. Revisa que Express esté corriendo."
-        : error.message);
+      console.error("Failed to save payment:", error);
+      setSaveError(getUserMessage(error,
+        "No pudimos confirmar el guardado. Recarga la página para comprobar si se registró antes de intentarlo nuevamente."
+      ));
     } finally {
       setSavingPayment(false);
     }
@@ -225,17 +257,19 @@ export default function App() {
     setDeletingPayment(true);
     setDeleteError("");
     try {
-      const response = await fetch(`/api/payments/${paymentToDelete.id}`, {
-        method: "DELETE", headers: { "Content-Type": "application/json" },
+      await requestPaymentResource(`/api/payments/${paymentToDelete.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version: paymentToDelete.version }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.message || "No se pudo eliminar el pago.");
-      }
+      }, "No pudimos confirmar la eliminación. Recarga la página para revisar el registro antes de intentarlo nuevamente.");
       setPayments((items) => items.filter((item) => item.id !== paymentToDelete.id));
       setPaymentToDelete(null);
-    } catch (error) { setDeleteError(error.message); }
+    } catch (error) {
+      console.error("Failed to delete payment:", error);
+      setDeleteError(getUserMessage(error,
+        "No pudimos confirmar la eliminación. Recarga la página para revisar el registro antes de intentarlo nuevamente."
+      ));
+    }
     finally { setDeletingPayment(false); }
   }
 
@@ -282,18 +316,65 @@ export default function App() {
     : null;
 
   return (
-    <main className="page">
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Ir al contenido</a>
+      <aside className="sidebar" aria-label="Panel principal">
+        <div className="company-brand">
+          {logoAvailable ? (
+            <img className="company-logo" src="/company-logo.png" alt="Logotipo de la empresa"
+              onError={() => setLogoAvailable(false)} />
+          ) : <span className="company-name">VALCER</span>}
+          <span className="brand-caption">   Impulse versión 2.0 - fase de prueba </span>
+        
+        </div>
+        <p className="navigation-label">Navegación</p>
+        <nav aria-label="Navegación principal">
+          <button
+          type="button"
+          className="nav-item"
+          aria-current="page"
+          onClick={() => setActiveView("payments")}
+        >
+          <span className="nav-symbol" aria-hidden="true">01</span>
+          Compra de dólares
+        </button>
+        </nav>
+        
+      </aside>
+      <main id="main-content" className="page">
       <header className="page-header">
         <div>
-          <h1>Agenda de compras y pagos en dólares</h1>
+          <h1>Compra de dólares</h1>
+          <p className="page-subtitle">{activeView === "payments" ? "Consulta y administra las solicitudes de compra de dólares." : "Accede a los módulos disponibles de la empresa."}</p>
         </div>
 
-        <button onClick={() => openPaymentForm()} disabled={loadingPayments || Boolean(paymentsError)}>
-          + Agregar pago
-        </button>
+        {activeView === "payments" && (
+          <button type="button" onClick={() => openPaymentForm()} disabled={loadingPayments || Boolean(paymentsError)}>
+            + Agregar pago
+          </button>
+        )}
       </header>
 
-      <section className="panel">
+      {activeView === "overview" && (
+        <section className="overview" aria-label="Resumen general">
+          {loadingPayments ? <p role="status">Cargando información…</p> : paymentsError ? <p role="alert">{paymentsError}</p> : (
+            <div className="summary-grid">
+              <article className="summary-card"><span>Solicitudes</span><strong>{payments.length}</strong></article>
+              <article className="summary-card"><span>Pendientes</span><strong>{payments.filter((payment) => payment.status === "pending").length}</strong></article>
+              <article className="summary-card"><span>Importe registrado</span><strong>{formatCurrency(totalUsd, "USD")}</strong></article>
+            </div>
+          )}
+          <h2>Módulos disponibles</h2>
+          <article className="module-card">
+            <div><span className="eyebrow">Compras</span><h3>Compras y pagos en dólares</h3>
+              <p>Solicitudes, tipos de cambio, vencimientos y facturas Aspel.</p></div>
+            <button type="button" onClick={() => setActiveView("payments")}>Abrir módulo →</button>
+          </article>
+        </section>
+      )}
+
+      {activeView === "payments" && (
+      <section className="panel" aria-label="Solicitudes de compra y pagos">
         <div className="table-container">
           <table ref={tableRef}>
             <thead>
@@ -322,7 +403,7 @@ export default function App() {
                 </th>
                 <th>Estatus</th>
                 <th>Fecha de solicitud</th>
-                <th>Pedido Aspel</th>
+                <th>Número de factura Aspel</th>
                 <th>Vencimiento</th>
                 <th>Acciones</th>
               </tr>
@@ -332,7 +413,7 @@ export default function App() {
             <tbody>
               {loadingPayments || paymentsError || payments.length === 0 ? (
                 <tr>
-                  <td colSpan="13" className="empty-state">
+                  <td colSpan="13" className="empty-state" role={paymentsError ? "alert" : undefined}>
                     {loadingPayments
                       ? "Cargando pagos…"
                       : paymentsError || "Aún no hay pagos. Agrega el primero para comenzar."}
@@ -475,6 +556,7 @@ export default function App() {
           </table>
         </div>
       </section>
+      )}
 
       {paymentForm && (
         <div className="modal-backdrop">
@@ -504,18 +586,20 @@ export default function App() {
               </button>
             </div>
 
+            <p className="form-guidance">Todos los campos son obligatorios. El tipo de cambio comprado puede quedar vacío mientras la solicitud esté pendiente.</p>
             <form onSubmit={savePayment}>
               <div className="form-fields">
                 <label>Fecha de solicitud
                   <input type="date" name="requestDate" value={paymentForm.requestDate}
                     onChange={handleFieldChange} required />
                 </label>
-                <label> Pedido Aspel
+                <label> Número de factura Aspel
                 <input
                   type="text"
                   name="aspelOrder"
                   value={paymentForm.aspelOrder}
                   onChange={handleFieldChange}
+                  required
                   maxLength={50}
                   pattern="[A-Za-z0-9]{1,50}"
                   title="Usa únicamente letras y números, hasta 50 caracteres."
@@ -526,6 +610,7 @@ export default function App() {
                   Proveedor
                   <input
                     name="supplierName"
+                    maxLength={2000}
                     value={paymentForm.supplierName}
                     onChange={handleFieldChange}
                     autoFocus
@@ -537,6 +622,7 @@ export default function App() {
                   Cliente
                   <input
                     name="customerName"
+                    maxLength={2000}
                     value={paymentForm.customerName}
                     onChange={handleFieldChange}
                     required
@@ -547,6 +633,7 @@ export default function App() {
                   Descripción
                   <input
                     name="description"
+                    maxLength={2000}
                     value={paymentForm.description}
                     onChange={handleFieldChange}
                     required
@@ -557,6 +644,7 @@ export default function App() {
                   Comprador
                   <input
                     name="buyerName"
+                    maxLength={2000}
                     value={paymentForm.buyerName}
                     onChange={handleFieldChange}
                     required
@@ -624,6 +712,7 @@ export default function App() {
                     name="dueDate"
                     value={paymentForm.dueDate}
                     onChange={handleFieldChange}
+                    required
                   />
                 </label>
               </div>
@@ -702,6 +791,7 @@ export default function App() {
           </section>
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }
