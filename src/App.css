@@ -117,11 +117,11 @@
 
 .table-container table {
   width: 100%;
-  min-width: 0;
+  min-width: 1620px;
   height: auto;
   border-collapse: separate;
   border-spacing: 0;
-  table-layout: auto;
+  table-layout: fixed;
   font-size: 13px;
 }
 
@@ -141,16 +141,16 @@
 }
 
 .table-container td {
-  padding: 18px 14px;
+  padding: 3px 10px;
   border-bottom: 1px solid #dce1e7;
 }
 
-.description {
+.cell-text {
   display: block;
-  margin-top: 5px;
-  color: #737373;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .numeric {
@@ -269,7 +269,6 @@
 /* Status colors apply to cells, including on hover. */
 .table-container .payment-row.status-pending > td {
   background: #e87979;
-;
 }
 
 .table-container .payment-row.status-paid > td {
@@ -491,4 +490,101 @@
   .sidebar .nav-item { padding: 10px 8px; }
   .page { min-height: auto; padding: 24px 16px; }
   .page h1 { font-size: 22px; }
+}
+
+/* Fixed widths keep long text from stretching the table or changing row height. */
+.column-id { width: 48px; }
+.column-supplier { width: 190px; }
+.column-customer { width: 140px; }
+.column-buyer { width: 130px; }
+.column-amount { width: 140px; }
+.column-rate { width: 110px; }
+.column-difference { width: 155px; }
+.column-status { width: 170px; }
+.column-date { width: 135px; }
+.column-invoice { width: 160px; }
+.column-due-date { width: 125px; }
+
+.table-help {
+  margin: 0;
+  padding: 10px 14px;
+  color: #59677a;
+  background: #ffffff;
+  font-size: 11px;
+  text-transform: none;
+  border-bottom: 1px solid #dce1e7;
+}
+
+.table-container tbody tr.payment-row,
+.table-container tbody tr.payment-row > td {
+  height: 36px;
+}
+
+.table-container tbody tr.payment-row > td {
+  padding: 3px 10px;
+  line-height: 20px;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Centrar el encabezado de factura Aspel */
+.table-container th:nth-child(11) {
+  text-align: center;
+}
+
+.brand-caption {
+  font-size: 9px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* The entire row is one keyboard-accessible detail trigger. */
+.table-container tbody .payment-row { cursor: pointer; }
+.table-container tbody .payment-row:hover > td,
+.table-container tbody .payment-row:focus-visible > td,
+.table-container tbody .payment-row[data-detail-open="true"] > td {
+  background-image: linear-gradient(rgb(20 38 61 / 8%), rgb(20 38 61 / 8%));
+}
+.table-container tbody .payment-row:focus-visible {
+  outline: 2px solid #14263d;
+  outline-offset: -2px;
+}
+
+.payment-row .status-badge { padding: 3px 7px; line-height: 18px; }
+.payment-row .row-actions { height: 26px; flex-wrap: nowrap; }
+.page .payment-row .edit-button { padding: 2px 6px; line-height: 20px; font-size: 12px; }
+.page .payment-row .delete-button { width: 26px; height: 26px; }
+
+/* Read-only detail: long values wrap inside a vertically scrollable dialog. */
+.payment-detail-modal { max-width: 760px; }
+.payment-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; margin: 24px 0 0; }
+.payment-detail-grid > div { min-width: 0; border-bottom: 1px solid #e2e7ed; padding-bottom: 12px; }
+.payment-detail-grid dt { color: #59677a; font-size: 11px; font-weight: 600; margin-bottom: 7px; }
+.payment-detail-grid dd { margin: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.payment-detail-grid .detail-full-width { grid-column: 1 / -1; }
+.payment-detail-grid .detail-description { text-transform: none; }
+
+@media (max-width: 640px) {
+  .payment-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+/* Actions live in the detail dialog; only confirmed requests show success. */
+.total-note { display: block; margin-top: 4px; color: #59677a; font-size: 10px; font-weight: 400; text-transform: none; }
+.success-notice { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 24px; padding: 16px 18px; border: 1px solid #b7d4c1; border-left: 4px solid #32684b; background: #edf6f0; color: #24543a; }
+.success-notice strong { font-size: 13px; }
+.success-notice p { margin: 6px 0 0; color: #52665b; font-size: 12px; text-transform: none; line-height: 1.5; }
+.page .danger-button { background: #a3333b; color: #ffffff; }
+.page .danger-button:hover { background: #81262d; }
+.detail-actions .danger-button { margin-right: auto; }
+.save-confirmation-modal { max-width: 540px; }
+.confirmation-copy { color: #526074; font-size: 13px; line-height: 1.6; margin-top: 16px; text-transform: none; }
+.confirmation-summary { margin: 20px 0; padding: 16px; display: grid; gap: 12px; background: #f2f4f7; }
+.confirmation-summary > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+.confirmation-summary dt { font-size: 11px; color: #637389; }
+.confirmation-summary dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.notification-preview { padding: 12px 14px; border-left: 3px solid #8b9db1; background: #eef2f6; color: #526074; font-size: 12px; line-height: 1.6; text-transform: none; }
+@media (max-width: 640px) {
+  .confirmation-summary > div { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .detail-actions .danger-button { margin-right: 0; }
 }

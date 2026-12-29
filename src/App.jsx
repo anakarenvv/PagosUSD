@@ -58,6 +58,19 @@ function mapPayment(row) {
   };
 }
 
+function formatDate(value) {
+  return value ? value.split("-").reverse().join("/") : "—";
+}
+
+function formatExchangeRate(value) {
+  return value === "" || value === null || value === undefined
+    ? "—"
+    : `${new Intl.NumberFormat("es-MX", {
+        minimumFractionDigits: 4,
+        maximumFractionDigits: 4,
+      }).format(Number(value))} MXN`;
+}
+
 function localToday() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -85,12 +98,14 @@ function getUserMessage(error, fallbackMessage) {
     ? error.userMessage
     : fallbackMessage;
 }
-
 export default function App() {
   const [activeView, setActiveView] = useState("payments");
   const [logoAvailable, setLogoAvailable] = useState(true);
   const [payments, setPayments] = useState([]);
   const [paymentForm, setPaymentForm] = useState(null);
+  const [selectedPaymentId, setSelectedPaymentId] = useState(null);
+  const [saveConfirmationOpen, setSaveConfirmationOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(null);
   const [editingPaymentId, setEditingPaymentId] = useState(null);
   const [paymentToDelete, setPaymentToDelete] = useState(null);
   const [loadingPayments, setLoadingPayments] = useState(true);
@@ -101,6 +116,11 @@ export default function App() {
   const [deleteError, setDeleteError] = useState("");
 
   const tableRef = useRef(null);
+  const detailTriggerRef = useRef(null);
+  const detailCloseRef = useRef(null);
+  const confirmationBackRef = useRef(null);
+  const formInitialFocusRef = useRef(null);
+  const deleteCancelRef = useRef(null);
   const [emptySpaceHeight, setEmptySpaceHeight] = useState(0);
 
   useLayoutEffect(() => {
@@ -171,8 +191,56 @@ export default function App() {
 
 
 
+  const selectedPayment = payments.find((payment) => payment.id === selectedPaymentId) ?? null;
+
+  useEffect(() => {
+    if (selectedPaymentId === null) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    detailCloseRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (detailTriggerRef.current?.isConnected) detailTriggerRef.current.focus();
+    };
+  }, [selectedPaymentId]);
+
+  const isPaymentFormOpen = Boolean(paymentForm) && !saveConfirmationOpen;
+  const isDeleteConfirmationOpen = Boolean(paymentToDelete);
+
+  useEffect(() => {
+    if (saveConfirmationOpen) confirmationBackRef.current?.focus();
+    else if (isPaymentFormOpen) formInitialFocusRef.current?.focus();
+    else if (isDeleteConfirmationOpen) deleteCancelRef.current?.focus();
+  }, [saveConfirmationOpen, isPaymentFormOpen, isDeleteConfirmationOpen]);
+
+  function openPaymentDetails(payment, trigger) {
+    detailTriggerRef.current = trigger ?? document.activeElement;
+    setSelectedPaymentId(payment.id);
+  }
+
+  function closePaymentDetails() {
+    setSelectedPaymentId(null);
+  }
+
+  function handlePaymentRowClick(event, payment) {
+    if (event.defaultPrevented || event.target.closest("button, a, input, select, textarea")) return;
+    if (window.getSelection()?.toString()) return;
+    openPaymentDetails(payment, event.currentTarget);
+  }
+
+  function handlePaymentRowKeyDown(event, payment) {
+    if (event.target !== event.currentTarget || event.repeat) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openPaymentDetails(payment, event.currentTarget);
+    }
+  }
+
   function openPaymentForm(payment = null) {
     setSaveError("");
+    setStatusMessage(null);
+    setSaveConfirmationOpen(false);
     setEditingPaymentId(payment?.id ?? null);
     setPaymentForm(payment ? { ...payment } : { ...emptyPaymentForm, requestDate: localToday() });
   }
@@ -181,6 +249,31 @@ export default function App() {
     if (savingPayment) return;
     setPaymentForm(null);
     setEditingPaymentId(null);
+    setSaveConfirmationOpen(false);
+  }
+
+  function requestDeletion(payment) {
+    closePaymentDetails();
+    setStatusMessage(null);
+    setDeleteError("");
+    setPaymentToDelete(payment);
+  }
+
+  function requestSaveConfirmation(event) {
+    event.preventDefault();
+    if (!paymentForm || savingPayment) return;
+    const requiredTextFields = ["supplierName", "description", "customerName", "buyerName", "aspelOrder"];
+    if (requiredTextFields.some((field) => !String(paymentForm[field] ?? "").trim())
+      || !paymentForm.requestDate || !paymentForm.dueDate) {
+      setSaveError("Completa todos los campos obligatorios, incluidos el número de factura Aspel y la fecha de vencimiento.");
+      return;
+    }
+    setSaveError("");
+    setSaveConfirmationOpen(true);
+  }
+
+  function returnToPaymentForm() {
+    if (!savingPayment) setSaveConfirmationOpen(false);
   }
 
   function handleFieldChange(event) {
@@ -193,7 +286,7 @@ export default function App() {
 
   async function savePayment(event) {
     event.preventDefault();
-    if (!paymentForm || savingPayment) return;
+    if (!paymentForm || savingPayment || !saveConfirmationOpen) return;
 
     const requiredTextFields = ["supplierName", "description", "customerName", "buyerName", "aspelOrder"];
     if (requiredTextFields.some((field) => !String(paymentForm[field] ?? "").trim())
@@ -240,6 +333,13 @@ export default function App() {
       setPayments((currentPayments) => editingPaymentId === null
         ? [...currentPayments, savedPayment]
         : currentPayments.map((item) => item.id === savedPayment.id ? savedPayment : item));
+      setStatusMessage({
+        text: editingPaymentId === null
+          ? `Solicitud #${savedPayment.id} registrada correctamente.`
+          : `Cambios de la solicitud #${savedPayment.id} guardados correctamente.`,
+        notificationNote: true,
+      });
+      setSaveConfirmationOpen(false);
       setPaymentForm(null);
       setEditingPaymentId(null);
     } catch (error) {
@@ -263,6 +363,7 @@ export default function App() {
         body: JSON.stringify({ version: paymentToDelete.version }),
       }, "No pudimos confirmar la eliminación. Recarga la página para revisar el registro antes de intentarlo nuevamente.");
       setPayments((items) => items.filter((item) => item.id !== paymentToDelete.id));
+      setStatusMessage({ text: `Solicitud #${paymentToDelete.id} eliminada correctamente.`, notificationNote: false });
       setPaymentToDelete(null);
     } catch (error) {
       console.error("Failed to delete payment:", error);
@@ -280,7 +381,10 @@ export default function App() {
       const elements = event.currentTarget.querySelectorAll(
         "button:not(:disabled), input:not(:disabled), select:not(:disabled)"
       );
-      if (!elements.length) return;
+      if (!elements.length) {
+        event.preventDefault();
+        return;
+      }
       const first = elements[0];
       const last = elements[elements.length - 1];
 
@@ -335,7 +439,7 @@ export default function App() {
           aria-current="page"
           onClick={() => setActiveView("payments")}
         >
-          <span className="nav-symbol" aria-hidden="true">01</span>
+          
           Compra de dólares
         </button>
         </nav>
@@ -354,6 +458,17 @@ export default function App() {
           </button>
         )}
       </header>
+
+      {statusMessage && (
+        <div className="success-notice" role="status" aria-live="polite" aria-atomic="true">
+          <div>
+            <strong>{statusMessage.text}</strong>
+            {statusMessage.notificationNote && <p>Las notificaciones se incorporarán en una próxima versión.</p>}
+          </div>
+          <button type="button" className="edit-button" aria-label="Cerrar mensaje"
+            onClick={() => setStatusMessage(null)}>✕</button>
+        </div>
+      )}
 
       {activeView === "overview" && (
         <section className="overview" aria-label="Resumen general">
@@ -375,12 +490,27 @@ export default function App() {
 
       {activeView === "payments" && (
       <section className="panel" aria-label="Solicitudes de compra y pagos">
+        <p id="payment-table-help" className="table-help">Haz clic en cualquier parte de la fila para ver el detalle. También puedes usar Tab y Enter.</p>
         <div className="table-container">
-          <table ref={tableRef}>
+          <table ref={tableRef} aria-describedby="payment-table-help">
+            <colgroup>
+              <col className="column-id" />
+              <col className="column-supplier" />
+              <col className="column-customer" />
+              <col className="column-buyer" />
+              <col className="column-amount" />
+              <col className="column-rate" />
+              <col className="column-rate" />
+              <col className="column-difference" />
+              <col className="column-status" />
+              <col className="column-date" />
+              <col className="column-invoice" />
+              <col className="column-due-date" />
+            </colgroup>
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Proveedor / descripción</th>
+                <th>Proveedor</th>
                 <th>Cliente</th>
                 <th>Comprador</th>
                 <th>
@@ -403,9 +533,11 @@ export default function App() {
                 </th>
                 <th>Estatus</th>
                 <th>Fecha de solicitud</th>
-                <th>Número de factura Aspel</th>
+                <th>Número de factura 
+                  <br />Aspel
+                </th>
+            
                 <th>Vencimiento</th>
-                <th>Acciones</th>
               </tr>
             </thead>
 
@@ -413,7 +545,7 @@ export default function App() {
             <tbody>
               {loadingPayments || paymentsError || payments.length === 0 ? (
                 <tr>
-                  <td colSpan="13" className="empty-state" role={paymentsError ? "alert" : undefined}>
+                  <td colSpan="12" className="empty-state" role={paymentsError ? "alert" : undefined}>
                     {loadingPayments
                       ? "Cargando pagos…"
                       : paymentsError || "Aún no hay pagos. Agrega el primero para comenzar."}
@@ -426,18 +558,22 @@ export default function App() {
                   const exchangeDifference = calculateExchangeDifference(payment);
 
                   return (
-                    <tr key={payment.id} className={`payment-row status-${payment.status}`}>
+                    <tr key={payment.id} className={`payment-row status-${payment.status}`}
+                      tabIndex={0}
+                      aria-label={`Ver detalle de la solicitud #${payment.id}`}
+                      aria-haspopup="dialog"
+                      aria-controls={selectedPaymentId === payment.id ? "payment-detail-dialog" : undefined}
+                      data-detail-open={selectedPaymentId === payment.id ? "true" : undefined}
+                      onClick={(event) => handlePaymentRowClick(event, payment)}
+                      onKeyDown={(event) => handlePaymentRowKeyDown(event, payment)}>
                       <td>{payment.id}</td>
 
                       <td>
-                        <strong>{payment.supplierName}</strong>
-                        <span className="description">
-                          {payment.description}
-                        </span>
+                        <span className="cell-text">{payment.supplierName}</span>
                       </td>
 
-                      <td>{payment.customerName}</td>
-                      <td>{payment.buyerName}</td>
+                      <td><span className="cell-text">{payment.customerName}</span></td>
+                      <td><span className="cell-text">{payment.buyerName}</span></td>
 
                       <td className="numeric">
                         {formatCurrency(Number(payment.amountUsd), "USD")}
@@ -468,7 +604,7 @@ export default function App() {
                       </td>
 
                       <td>{payment.requestDate ? payment.requestDate.split("-").reverse().join("/") : "—"}</td>
-                      <td>{payment.aspelOrder || "—"}</td>
+                      <td><span className="cell-text">{payment.aspelOrder || "—"}</span></td>
                       <td>
                         {payment.dueDate
                           ? payment.dueDate
@@ -478,42 +614,6 @@ export default function App() {
                           : "—"}
                       </td>
 
-                      <td>
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            className="edit-button"
-                            onClick={() => openPaymentForm(payment)}
-                          >
-                            Editar
-                          </button>
-
-                          <button
-                            type="button"
-                            className="delete-button"
-                            onClick={() => { setDeleteError(""); setPaymentToDelete(payment); }}
-                            title={`Eliminar registro ${payment.id}`}
-                            aria-label={`Eliminar registro ${payment.id}`}
-                          >
-                            <svg
-                              width="17"
-                              height="17"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M3 6h18" />
-                              <path d="M9 6V4h6v2" />
-                              <path d="M5 6l1 14h12l1-14" />
-                              <path d="M10 10v6M14 10v6" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
                     </tr>
                   );
                 })
@@ -521,7 +621,7 @@ export default function App() {
 
               <tr className="spacer-row" aria-hidden="true">
                 <td
-                  colSpan="13"
+                  colSpan="12"
                   style={{ height: `${emptySpaceHeight}px` }}
                 ></td>
               </tr>
@@ -531,7 +631,8 @@ export default function App() {
             <tfoot>
               <tr>
                 <td colSpan="4">
-                  Totales · {payments.length} registros
+                  Total registrado · {payments.length} solicitudes
+                  <span className="total-note">Incluye todos los estatus</span>
                 </td>
 
                 <td className="numeric">
@@ -550,7 +651,7 @@ export default function App() {
                   {hasExchangeDifferences ? formatCurrency(totalExchangeDifference) : "—"}
                 </td>
 
-                <td colSpan="5"></td>
+                <td colSpan="4"></td>
               </tr>
             </tfoot>
           </table>
@@ -558,7 +659,52 @@ export default function App() {
       </section>
       )}
 
-      {paymentForm && (
+      {selectedPayment && (
+        <div className="modal-backdrop" onClick={(event) => {
+          if (event.target === event.currentTarget) closePaymentDetails();
+        }}>
+          <section id="payment-detail-dialog" className="modal payment-detail-modal" role="dialog" aria-modal="true"
+            aria-labelledby="payment-detail-title" aria-describedby="payment-detail-help"
+            onKeyDown={(event) => handleModalKeyDown(event, closePaymentDetails)}>
+            <div className="modal-header">
+              <h2 id="payment-detail-title">Solicitud #{selectedPayment.id}</h2>
+              <button ref={detailCloseRef} type="button" className="edit-button"
+                aria-label="Cerrar detalle" onClick={closePaymentDetails}>✕</button>
+            </div>
+            <p id="payment-detail-help" className="form-guidance">Consulta de solo lectura. Los textos se muestran completos.</p>
+            <dl className="payment-detail-grid">
+              <div><dt>ID</dt><dd>{selectedPayment.id}</dd></div>
+              <div><dt>Estatus</dt><dd>{statusLabels[selectedPayment.status] ?? selectedPayment.status}</dd></div>
+              <div className="detail-full-width"><dt>Proveedor</dt><dd>{selectedPayment.supplierName}</dd></div>
+              <div className="detail-full-width"><dt>Descripción</dt><dd className="detail-description">{selectedPayment.description}</dd></div>
+              <div><dt>Cliente</dt><dd>{selectedPayment.customerName}</dd></div>
+              <div><dt>Comprador</dt><dd>{selectedPayment.buyerName}</dd></div>
+              <div><dt>Importe neto costo venta (USD)</dt><dd>{formatCurrency(Number(selectedPayment.amountUsd), "USD")}</dd></div>
+              <div><dt>Ganancia / pérdida cambiaria (MXN)</dt>
+                <dd className={getResultClass(calculateExchangeDifference(selectedPayment))}>
+                  {calculateExchangeDifference(selectedPayment) === null ? "—" : formatCurrency(calculateExchangeDifference(selectedPayment))}
+                </dd>
+              </div>
+              <div><dt>TC cotizado (MXN/USD)</dt><dd>{formatExchangeRate(selectedPayment.quotedExchangeRate)}</dd></div>
+              <div><dt>TC comprado (MXN/USD)</dt><dd>{formatExchangeRate(selectedPayment.purchasedExchangeRate)}</dd></div>
+              <div><dt>Fecha de solicitud</dt><dd>{formatDate(selectedPayment.requestDate)}</dd></div>
+              <div><dt>Vencimiento</dt><dd>{formatDate(selectedPayment.dueDate)}</dd></div>
+              <div className="detail-full-width"><dt>Número de factura Aspel</dt><dd>{selectedPayment.aspelOrder || "—"}</dd></div>
+            </dl>
+            <footer className="form-actions detail-actions">
+              <button type="button" className="danger-button"
+                onClick={() => requestDeletion(selectedPayment)}>Eliminar solicitud</button>
+              <button type="button" className="secondary-button" onClick={closePaymentDetails}>Cerrar</button>
+              <button type="button" onClick={() => {
+                closePaymentDetails();
+                openPaymentForm(selectedPayment);
+              }}>Editar solicitud</button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {paymentForm && !saveConfirmationOpen && (
         <div className="modal-backdrop">
           <section
             className="modal"
@@ -587,7 +733,7 @@ export default function App() {
             </div>
 
             <p className="form-guidance">Todos los campos son obligatorios. El tipo de cambio comprado puede quedar vacío mientras la solicitud esté pendiente.</p>
-            <form onSubmit={savePayment}>
+            <form onSubmit={requestSaveConfirmation}>
               <div className="form-fields">
                 <label>Fecha de solicitud
                   <input type="date" name="requestDate" value={paymentForm.requestDate}
@@ -610,6 +756,7 @@ export default function App() {
                   Proveedor
                   <input
                     name="supplierName"
+                    ref={formInitialFocusRef}
                     maxLength={2000}
                     value={paymentForm.supplierName}
                     onChange={handleFieldChange}
@@ -738,10 +885,41 @@ export default function App() {
                 </button>
 
                 <button type="submit" disabled={savingPayment}>
-                 {savingPayment ? "Guardando…" : "Guardar pago"}
+                 {editingPaymentId === null ? "Revisar solicitud" : "Revisar cambios"}
                 </button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+
+      {paymentForm && saveConfirmationOpen && (
+        <div className="modal-backdrop">
+          <section className="modal save-confirmation-modal" role="dialog" aria-modal="true"
+            aria-labelledby="save-confirmation-title" aria-describedby="save-confirmation-description"
+            aria-busy={savingPayment}
+            onKeyDown={(event) => handleModalKeyDown(event, returnToPaymentForm)}>
+            <h2 id="save-confirmation-title">{editingPaymentId === null ? "Confirmar solicitud" : "Confirmar cambios"}</h2>
+            <p id="save-confirmation-description" className="confirmation-copy">
+              {editingPaymentId === null
+                ? "¿Deseas registrar esta solicitud?"
+                : `¿Deseas guardar los cambios de la solicitud #${editingPaymentId}?`}
+            </p>
+            <dl className="confirmation-summary">
+              <div><dt>Proveedor</dt><dd>{paymentForm.supplierName}</dd></div>
+              <div><dt>Importe</dt><dd>{formatCurrency(Number(paymentForm.amountUsd), "USD")}</dd></div>
+              <div><dt>Factura Aspel</dt><dd>{paymentForm.aspelOrder}</dd></div>
+              <div><dt>Vencimiento</dt><dd>{formatDate(paymentForm.dueDate)}</dd></div>
+            </dl>
+            <p className="notification-preview">Las notificaciones se incorporarán en una próxima versión.</p>
+            {saveError && <p role="alert">{saveError}</p>}
+            <footer className="form-actions">
+              <button ref={confirmationBackRef} type="button" className="secondary-button"
+                disabled={savingPayment} onClick={returnToPaymentForm}>Volver</button>
+              <button type="button" disabled={savingPayment} onClick={savePayment}>
+                {savingPayment ? "Guardando…" : editingPaymentId === null ? "Registrar solicitud" : "Confirmar y guardar"}
+              </button>
+            </footer>
           </section>
         </div>
       )}
@@ -761,10 +939,8 @@ export default function App() {
             <h2 id="delete-payment-title">¿Eliminar este pago?</h2>
 
             <p id="delete-payment-description">
-              Se eliminará el registro{" "}
-              <strong>#{paymentToDelete.id}</strong> de{" "}
-              <strong>{paymentToDelete.supplierName}</strong>.
-              {" "}Esta acción no se puede deshacer.
+              Se eliminará el registro,{" "}
+              {" "}De momento, esta acción no se puede deshacer.
             </p>
 
             {deleteError && <p role="alert">{deleteError}</p>}
@@ -772,6 +948,7 @@ export default function App() {
               <button
                 type="button"
                 className="secondary-button"
+                ref={deleteCancelRef}
                 onClick={() => setPaymentToDelete(null)}
                 disabled={deletingPayment}
                 autoFocus
@@ -781,7 +958,7 @@ export default function App() {
 
               <button
                 type="button"
-                className="confirm-delete-button"
+                className="danger-button"
                 onClick={confirmDeletion}
                 disabled={deletingPayment}
               >
